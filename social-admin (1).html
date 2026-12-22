@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow"><title>Aman Social Admin</title>
+<style>
+:root{--bg:#0b0d12;--card:#151922;--line:#242a37;--tx:#eef1f6;--mut:#8b94a7;--ac:#e1306c;--ac2:#7c5cff;--ok:#2ecc71;--bad:#ff4d5e}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}a{color:var(--ac2)}
+.hidden{display:none!important}
+.btn{background:linear-gradient(135deg,var(--ac),var(--ac2));border:0;color:#fff;padding:10px 16px;border-radius:10px;font-weight:600;cursor:pointer}
+.btn.sec{background:#222838}.btn.bad{background:var(--bad)}.btn.sm{padding:6px 10px;font-size:13px;border-radius:8px}.btn:disabled{opacity:.5}
+input,select{background:#0f131b;border:1px solid var(--line);border-radius:10px;padding:11px 12px;width:100%}
+.login{min-height:100vh;display:grid;place-items:center;padding:16px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:24px;width:100%;max-width:380px}
+.logo{font-weight:800;font-size:22px;background:linear-gradient(135deg,var(--ac),var(--ac2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.err{color:var(--bad);font-size:13px;margin-top:10px;white-space:pre-wrap}
+header{position:sticky;top:0;z-index:5;background:#0b0d12ee;backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header .sp{flex:1}
+nav{display:flex;gap:6px;overflow:auto;padding:10px 16px}
+nav button{background:#1a1f2b;border:1px solid var(--line);padding:8px 14px;border-radius:999px;cursor:pointer;white-space:nowrap}
+nav button.on{background:linear-gradient(135deg,var(--ac),var(--ac2));border-color:transparent;color:#fff}
+main{max-width:1000px;margin:0 auto;padding:6px 16px 60px}
+.stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:8px 0 18px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.stat b{display:block;font-size:26px}.stat span{color:var(--mut);font-size:13px}
+h2{font-size:17px;margin:18px 0 10px}
+.row{display:flex;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px}
+.row .grow{flex:1;min-width:0}.row small{color:var(--mut);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.av{width:42px;height:42px;border-radius:50%;background:#222838;object-fit:cover;flex:none}
+.th{width:64px;height:64px;border-radius:8px;object-fit:cover;background:#222838;flex:none}
+.tag{font-size:11px;padding:2px 8px;border-radius:999px;background:#222838;color:var(--mut)}.tag.bad{background:#3a1a20;color:var(--bad)}
+.tools{display:flex;gap:8px;margin:8px 0 12px;flex-wrap:wrap}.tools input{flex:1;min-width:180px}.tools select{width:auto}
+.empty,.load{color:var(--mut);text-align:center;padding:22px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#222838;border:1px solid var(--line);padding:10px 16px;border-radius:10px;z-index:30;max-width:92vw}
+.modal{position:fixed;inset:0;background:#000b;z-index:20;display:grid;place-items:center;padding:14px}
+.mc{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;width:100%;max-width:520px;max-height:90vh;overflow:auto}
+.mc img,.mc video{width:100%;max-height:50vh;object-fit:contain;border-radius:10px;background:#000}
+</style></head><body>
+
+<div id="boot" class="load">Loading…</div>
+
+<section id="login" class="login hidden">
+  <form class="box" id="lf" autocomplete="on">
+    <div class="logo">Aman Social · Admin</div>
+    <p style="color:var(--mut);margin:6px 0 16px">Sirf admin login kar sakta hai.</p>
+    <input id="em" type="email" placeholder="Admin email" autocomplete="username" required style="margin-bottom:10px">
+    <input id="pw" type="password" placeholder="Password" autocomplete="current-password" required>
+    <button class="btn" id="lb" style="width:100%;margin-top:14px">Login</button>
+    <div class="err" id="le"></div>
+  </form>
+</section>
+
+<section id="app" class="hidden">
+  <header><span class="logo">Aman Social · Admin</span><span class="sp"></span><span id="who" class="tag"></span><button class="btn sec sm" id="out">Logout</button></header>
+  <nav id="nav"><button data-t="dash" class="on">Dashboard</button><button data-t="users">Users</button><button data-t="posts">Posts</button><button data-t="bans">Banned</button></nav>
+  <main id="main"></main>
+</section>
+<div id="toast" class="toast hidden"></div>
+<div id="modal" class="modal hidden"><div class="mc" id="mc"></div></div>
+
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
+import { getFirestore, collection, collectionGroup, doc, getDoc, getDocs, setDoc, deleteDoc, query, where, orderBy, limit, startAfter, getCountFromServer, writeBatch, serverTimestamp } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
+import { getStorage, ref as sref, deleteObject } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-storage.js';
+
+// ============================== CONFIG ==============================
+const firebaseConfig = {
+  apiKey: 'AIzaSyC9tgd7aht-Wb9uP3ezYGLSx8xJVpmYhAY',
+  authDomain: 'video-save-2b906.firebaseapp.com',
+  projectId: 'video-save-2b906',
+  storageBucket: 'video-save-2b906.firebasestorage.app',
+  messagingSenderId: '425611498938',
+  appId: '1:425611498938:web:1f2d669e107b9ca60df983',
+};
+const ADMIN_EMAIL = 'amankumaryt1010@gmail.com'; // UI hint only. Real enforcement = Firestore/Storage rules.
+const PAGE = 20;
+// ====================================================================
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let app, auth, db, storage, tab = 'dash';
+const ucache = new Map();
+
+function toast(m, ms = 3200) { const t = $('#toast'); t.textContent = m; t.classList.remove('hidden'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.add('hidden'), ms); }
+function fmt(ts) { try { return ts.toDate().toLocaleString(); } catch { return '—'; } }
+function errMsg(e) {
+  const c = e && e.code || '';
+  if (c.includes('permission-denied')) return 'Permission denied. Rules publish hue? Admin email rules mein sahi hai?';
+  if (c.includes('failed-precondition')) return 'Index chahiye. Browser console mein error ka link kholo aur Create index dabao, 2-3 min ruko.';
+  return (e && e.message) || 'Error';
+}
+async function user(uid) {
+  if (ucache.has(uid)) return ucache.get(uid);
+  let u = { username: 'unknown', profileImageUrl: '' };
+  try { const s = await getDoc(doc(db, 'users', uid)); if (s.exists()) u = s.data(); } catch {}
+  ucache.set(uid, u); return u;
+}
+function open(html) { $('#mc').innerHTML = html; $('#modal').classList.remove('hidden'); }
+function close() { $('#modal').classList.add('hidden'); $('#mc').innerHTML = ''; }
+$('#modal').addEventListener('click', e => { if (e.target.id === 'modal') close(); });
+
+try {
+  app = initializeApp(firebaseConfig); auth = getAuth(app); db = getFirestore(app); storage = getStorage(app);
+} catch (e) { $('#boot').textContent = 'Firebase start nahi hua: ' + e.message; throw e; }
+
+// ---------- auth: UI hint + real backend check (rule-protected query) ----------
+async function verifyAdmin() {
+  // A non-admin cannot count all posts (rules only allow public posts), so this fails for everyone else.
+  await getCountFromServer(collection(db, 'posts'));
+  await getCountFromServer(collection(db, 'bans'));
+}
+onAuthStateChanged(auth, async u => {
+  $('#boot').classList.add('hidden');
+  if (!u) { $('#app').classList.add('hidden'); $('#login').classList.remove('hidden'); return; }
+  if ((u.email || '').toLowerCase() !== ADMIN_EMAIL.toLowerCase()) { await signOut(auth); $('#le').textContent = 'Ye account admin nahi hai.'; return; }
+  try { await verifyAdmin(); }
+  catch (e) { await signOut(auth); $('#le').textContent = 'Backend ne admin access nahi diya.\n' + errMsg(e); return; }
+  $('#login').classList.add('hidden'); $('#app').classList.remove('hidden'); $('#who').textContent = u.email;
+  go(location.hash.slice(1) || 'dash');
+});
+$('#lf').addEventListener('submit', async e => {
+  e.preventDefault(); $('#le').textContent = ''; $('#lb').disabled = true;
+  try { await signInWithEmailAndPassword(auth, $('#em').value.trim(), $('#pw').value); }
+  catch (er) { $('#le').textContent = 'Login fail: email ya password galat.'; }
+  $('#lb').disabled = false;
+});
+$('#out').addEventListener('click', () => signOut(auth));
+$('#nav').addEventListener('click', e => { const b = e.target.closest('button'); if (b) go(b.dataset.t); });
+function go(t) {
+  tab = t; location.hash = t;
+  document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+  ({ dash, users: usersTab, posts: postsTab, bans: bansTab }[t] || dash)();
+}
+
+// ---------- dashboard ----------
+async function cnt(q) { try { return String((await getCountFromServer(q)).data().count); } catch (e) { console.warn(e); return 'n/a'; } }
+async function dash() {
+  const m = $('#main'); m.innerHTML = '<div class="load">Loading stats…</div>';
+  const P = collection(db, 'posts');
+  const [users, posts, imgs, reels, bans, comments] = await Promise.all([
+    cnt(collection(db, 'users')), cnt(P), cnt(query(P, where('mediaType', '==', 'image'))),
+    cnt(query(P, where('mediaType', '==', 'reel'))), cnt(collection(db, 'bans')), cnt(collectionGroup(db, 'comments'))]);
+  const S = (n, l) => `<div class="stat"><b>${esc(n)}</b><span>${l}</span></div>`;
+  m.innerHTML = `<div class="stats">${S(users, 'Users')}${S(posts, 'Posts (total)')}${S(imgs, 'Photos')}${S(reels, 'Reels')}${S(comments, 'Comments')}${S(bans, 'Banned users')}</div>
+  <h2>Recent users</h2><div id="ru" class="load">Loading…</div><h2>Recent posts</h2><div id="rp" class="load">Loading…</div>`;
+  try {
+    const us = await getDocs(query(collection(db, 'users'), orderBy('createdAt', 'desc'), limit(5)));
+    $('#ru').className = ''; $('#ru').innerHTML = us.docs.map(d => userRow(d.id, d.data())).join('') || '<div class="empty">Abhi koi user nahi.</div>';
+    const ps = await getDocs(query(P, orderBy('createdAt', 'desc'), limit(5)));
+    $('#rp').className = ''; $('#rp').innerHTML = (await Promise.all(ps.docs.map(d => postRow(d.id, d.data())))).join('') || '<div class="empty">Abhi koi post nahi.</div>';
+  } catch (e) { $('#ru').textContent = errMsg(e); $('#rp').textContent = ''; }
+}
+
+// ---------- users ----------
+function userRow(id, u, banned) {
+  return `<div class="row" data-uid="${id}"><img class="av" src="${esc(u.profileImageUrl || '')}" alt="" onerror="this.style.visibility='hidden'">
+  <div class="grow"><b>@${esc(u.username)}</b> ${u.isPrivate ? '<span class="tag">private</span>' : ''} ${banned ? '<span class="tag bad">banned</span>' : ''}<small>${esc(u.bio || '')}</small><small>Joined ${fmt(u.createdAt)}</small></div>
+  <button class="btn sec sm" data-a="uposts" data-id="${id}">Posts</button></div>`;
+}
+let uLast = null, uQuery = '';
+async function usersTab() {
+  $('#main').innerHTML = `<div class="tools"><input id="us" placeholder="Username search (prefix)"><button class="btn sm" id="usb">Search</button></div><div id="ul"></div><div style="text-align:center"><button class="btn sec" id="um">Load more</button></div>`;
+  $('#usb').onclick = () => { uQuery = $('#us').value.trim().toLowerCase().replace(/^@/, ''); uLast = null; $('#ul').innerHTML = ''; loadUsers(); };
+  $('#um').onclick = loadUsers; uLast = null; uQuery = ''; loadUsers();
+}
+async function loadUsers() {
+  const L = $('#ul'); const btn = $('#um'); btn.disabled = true;
+  try {
+    let q = uQuery ? query(collection(db, 'users'), orderBy('username'), where('username', '>=', uQuery), where('username', '<=', uQuery + '\uf8ff'), limit(PAGE))
+                   : query(collection(db, 'users'), orderBy('createdAt', 'desc'), limit(PAGE));
+    if (uLast) q = query(q, startAfter(uLast));
+    const s = await getDocs(q);
+    const banned = new Set((await Promise.all(s.docs.map(d => getDoc(doc(db, 'bans', d.id))))).map((b, i) => b.exists() ? s.docs[i].id : null).filter(Boolean));
+    L.insertAdjacentHTML('beforeend', s.docs.map(d => userRow(d.id, d.data(), banned.has(d.id)).replace('</div></div>', '</div></div>')).join(''));
+    // add ban/unban buttons
+    s.docs.forEach(d => { const r = L.querySelector(`[data-uid="${d.id}"]`); if (r && !r.querySelector('[data-a=ban],[data-a=unban]')) r.insertAdjacentHTML('beforeend', banned.has(d.id) ? `<button class="btn sm" data-a="unban" data-id="${d.id}">Unban</button>` : `<button class="btn bad sm" data-a="ban" data-id="${d.id}">Ban</button>`); });
+    if (!s.docs.length && !L.children.length) L.innerHTML = '<div class="empty">Koi user nahi mila.</div>';
+    uLast = s.docs[s.docs.length - 1] || uLast; btn.classList.toggle('hidden', s.docs.length < PAGE);
+  } catch (e) { L.insertAdjacentHTML('beforeend', `<div class="err">${esc(errMsg(e))}</div>`); }
+  btn.disabled = false;
+}
+
+// ---------- posts ----------
+async function postRow(id, p) {
+  const u = await user(p.authorId);
+  const media = p.mediaType === 'reel' ? `<video class="th" src="${esc(p.mediaUrl)}#t=0.1" preload="metadata" muted playsinline></video>` : `<img class="th" loading="lazy" src="${esc(p.mediaUrl)}" alt="">`;
+  return `<div class="row" data-pid="${id}">${media}<div class="grow"><b>@${esc(u.username)}</b> <span class="tag">${esc(p.mediaType)}</span> ${p.isPrivate ? '<span class="tag">private</span>' : ''}<small>${esc(p.caption || '(no caption)')}</small><small>♥ ${p.likeCount || 0} · ${fmt(p.createdAt)}</small></div>
+  <button class="btn sec sm" data-a="view" data-id="${id}">View</button><button class="btn bad sm" data-a="delpost" data-id="${id}">Delete</button></div>`;
+}
+let pLast = null, pFilter = 'all', pAuthor = null;
+async function postsTab(authorId) {
+  pAuthor = typeof authorId === 'string' ? authorId : null; pFilter = 'all'; pLast = null;
+  $('#main').innerHTML = `<div class="tools"><select id="pf"><option value="all">All</option><option value="image">Photos</option><option value="reel">Reels</option></select>${pAuthor ? '<button class="btn sec sm" id="pall">Show all users</button>' : ''}</div><div id="pl"></div><div style="text-align:center"><button class="btn sec" id="pm">Load more</button></div>`;
+  $('#pf').onchange = () => { pFilter = $('#pf').value; pLast = null; $('#pl').innerHTML = ''; loadPosts(); };
+  if (pAuthor) $('#pall').onclick = () => postsTab();
+  $('#pm').onclick = loadPosts; loadPosts();
+}
+async function loadPosts() {
+  const L = $('#pl'), btn = $('#pm'); btn.disabled = true;
+  try {
+    const c = [collection(db, 'posts')];
+    if (pAuthor) c.push(where('authorId', '==', pAuthor));
+    if (pFilter !== 'all') c.push(where('mediaType', '==', pFilter));
+    c.push(orderBy('createdAt', 'desc'));
+    if (pLast) c.push(startAfter(pLast));
+    c.push(limit(PAGE));
+    const s = await getDocs(query(...c));
+    L.insertAdjacentHTML('beforeend', (await Promise.all(s.docs.map(d => postRow(d.id, d.data())))).join(''));
+    if (!s.docs.length && !L.children.length) L.innerHTML = '<div class="empty">Koi post nahi.</div>';
+    pLast = s.docs[s.docs.length - 1] || pLast; btn.classList.toggle('hidden', s.docs.length < PAGE);
+  } catch (e) { L.insertAdjacentHTML('beforeend', `<div class="err">${esc(errMsg(e))}</div>`); }
+  btn.disabled = false;
+}
+
+// ---------- banned ----------
+async function bansTab() {
+  const m = $('#main'); m.innerHTML = '<div class="load">Loading…</div>';
+  try {
+    const s = await getDocs(query(collection(db, 'bans'), orderBy('createdAt', 'desc'), limit(100)));
+    const rows = await Promise.all(s.docs.map(async d => { const u = await user(d.id); return `<div class="row"><div class="grow"><b>@${esc(u.username)}</b><small>${esc(d.data().reason || 'no reason')} · ${fmt(d.data().createdAt)}</small></div><button class="btn sm" data-a="unban" data-id="${d.id}">Unban</button></div>`; }));
+    m.innerHTML = rows.join('') || '<div class="empty">Koi banned user nahi.</div>';
+  } catch (e) { m.innerHTML = `<div class="err">${esc(errMsg(e))}</div>`; }
+}
+
+// ---------- actions ----------
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-a]'); if (!b) return;
+  const a = b.dataset.a, id = b.dataset.id;
+  if (a === 'uposts') return postsTab(id);
+  if (a === 'view') return viewPost(id);
+  if (a === 'ban') return banUser(id);
+  if (a === 'unban') { b.disabled = true; try { await deleteDoc(doc(db, 'bans', id)); toast('Unbanned ✔'); go(tab); } catch (er) { toast(errMsg(er)); b.disabled = false; } return; }
+  if (a === 'delpost') return delPost(id);
+  if (a === 'delcm') { b.disabled = true; try { await deleteDoc(doc(db, 'posts', b.dataset.p, 'comments', id)); b.closest('.row').remove(); toast('Comment deleted ✔'); } catch (er) { toast(errMsg(er)); b.disabled = false; } return; }
+  if (a === 'cancel') return close();
+  if (a === 'doban') { b.disabled = true; try { await setDoc(doc(db, 'bans', id), { uid: id, reason: ($('#reason').value || '').slice(0, 200), createdAt: serverTimestamp() }); close(); toast('Banned ✔ (ab wo post/comment/message nahi kar sakta)'); go(tab); } catch (er) { toast(errMsg(er)); b.disabled = false; } return; }
+  if (a === 'dodel') return doDelete(id, b);
+});
+async function banUser(id) {
+  const u = await user(id);
+  open(`<h3 style="margin-top:0">Ban @${esc(u.username)}?</h3><p style="color:var(--mut)">Banned user post, comment aur message nahi kar payega. Login chalu rahega aur purane posts rehte hain (unhe Posts se delete karo).</p><input id="reason" maxlength="200" placeholder="Reason (optional)"><div style="display:flex;gap:8px;margin-top:12px"><button class="btn bad" data-a="doban" data-id="${id}">Ban</button><button class="btn sec" data-a="cancel">Cancel</button></div>`);
+}
+async function viewPost(id) {
+  try {
+    const s = await getDoc(doc(db, 'posts', id)); if (!s.exists()) return toast('Post nahi mili.');
+    const p = s.data(), u = await user(p.authorId);
+    const media = p.mediaType === 'reel' ? `<video src="${esc(p.mediaUrl)}" controls playsinline></video>` : `<img src="${esc(p.mediaUrl)}" alt="">`;
+    open(`${media}<p><b>@${esc(u.username)}</b> · ${fmt(p.createdAt)}<br>${esc(p.caption || '')}</p><h3>Comments</h3><div id="cl" class="load">Loading…</div><div style="display:flex;gap:8px;margin-top:12px"><button class="btn bad" data-a="delpost" data-id="${id}">Delete post</button><button class="btn sec" data-a="cancel">Close</button></div>`);
+    const cs = await getDocs(query(collection(db, 'posts', id, 'comments'), orderBy('createdAt', 'desc'), limit(50)));
+    const rows = await Promise.all(cs.docs.map(async d => { const cu = await user(d.data().userId); return `<div class="row"><div class="grow"><b>@${esc(cu.username)}</b><small style="white-space:normal">${esc(d.data().content)}</small></div><button class="btn bad sm" data-a="delcm" data-p="${id}" data-id="${d.id}">Delete</button></div>`; }));
+    $('#cl').className = ''; $('#cl').innerHTML = rows.join('') || '<div class="empty">Koi comment nahi.</div>';
+  } catch (e) { toast(errMsg(e)); }
+}
+function delPost(id) {
+  open(`<h3 style="margin-top:0">Post delete karein?</h3><p style="color:var(--mut)">Post, uski file, saare likes aur comments hamesha ke liye delete honge.</p><div style="display:flex;gap:8px"><button class="btn bad" data-a="dodel" data-id="${id}">Haan, delete</button><button class="btn sec" data-a="cancel">Cancel</button></div>`);
+}
+async function doDelete(id, btn) {
+  btn.disabled = true; btn.textContent = 'Deleting…';
+  try {
+    const pr = doc(db, 'posts', id), s = await getDoc(pr); if (!s.exists()) { close(); return; }
+    const path = s.data().mediaPath;
+    for (const sub of ['comments', 'likes']) {
+      for (;;) { // delete subcollections in batches
+        const ds = await getDocs(query(collection(db, 'posts', id, sub), limit(400))); if (ds.empty) break;
+        const wb = writeBatch(db); ds.docs.forEach(d => wb.delete(d.ref)); await wb.commit();
+      }
+    }
+    if (path) { try { await deleteObject(sref(storage, path)); } catch (er) { if (!String(er.code).includes('object-not-found')) throw er; } }
+    await deleteDoc(pr);
+    close(); toast('Post delete ho gayi ✔'); go(tab);
+  } catch (e) { toast('Delete fail: ' + errMsg(e), 6000); btn.disabled = false; btn.textContent = 'Haan, delete'; }
+}
+</script></body></html>
